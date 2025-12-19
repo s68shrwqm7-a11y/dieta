@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dieta – Generatore Settimana</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; }
+    body { margin: 16px; background: #0b0f14; color: #e8eef7; }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    .card { background:#121826; border:1px solid #202a3a; border-radius:14px; padding:14px; margin: 12px 0; }
+    .row { display:flex; gap:12px; flex-wrap: wrap; align-items: center; }
+    button, select, input { border-radius: 12px; border:1px solid #2a3650; background:#0f1523; color:#e8eef7; padding:10px 12px; }
+    button { cursor: pointer; }
+    button:hover { border-color:#3a4a6d; }
+    .muted { color:#a9b6cf; font-size: 13px; }
+    table { width:100%; border-collapse: collapse; overflow:hidden; border-radius: 14px; }
+    th, td { border-bottom:1px solid #202a3a; padding:10px; vertical-align: top; }
+    th { text-align:left; color:#a9b6cf; font-weight: 600; }
+    .day-title { font-weight:700; }
+    .pill { display:inline-block; padding:6px 10px; border-radius:999px; background:#0f1523; border:1px solid #2a3650; color:#a9b6cf; font-size:12px; }
+    .grid { display:grid; grid-template-columns: 1fr; gap:12px; }
+    @media (min-width: 900px) { .grid { grid-template-columns: 1.2fr 0.8fr; } }
+    textarea { width:100%; min-height:110px; border-radius:14px; border:1px solid #2a3650; background:#0f1523; color:#e8eef7; padding:12px; }
+    .small { font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🍽️ Dieta – Generatore Settimana</h1>
+  <div class="muted">Offline. Premi i tasti per rigenerare settimana intera o un singolo pasto. Puoi anche esportare in CSV.</div>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnWeek">🔁 Rigenera settimana intera</button>
+      <button id="btnLock">📌 Blocca settimana (salva in memoria)</button>
+      <button id="btnClear">🧽 Resetta (svuota memoria)</button>
+
+      <span class="pill" id="status">Stato: non salvata</span>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <label class="muted">Giorno:</label>
+      <select id="daySelect"></select>
+      <button id="btnDay">🔄 Rigenera SOLO questo giorno</button>
+      <button id="btnBreakfast">🥣 Solo colazione</button>
+      <button id="btnLunch">🍝 Solo pranzo</button>
+      <button id="btnDinner">🍚 Solo cena</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <div class="day-title">📅 Settimana</div>
+        <div class="row">
+          <button id="btnCSV">⬇️ Esporta CSV</button>
+          <button id="btnCopy">📋 Copia testo</button>
+        </div>
+      </div>
+      <div class="muted small">Tip: dopo che ti piace, premi “Blocca settimana” così non cambia.</div>
+      <div style="overflow:auto; margin-top:10px">
+        <table id="weekTable">
+          <thead>
+            <tr>
+              <th style="width:120px">Giorno</th>
+              <th>Colazione</th>
+              <th>Pranzo</th>
+              <th>Cena</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="day-title">👀 Vista giorno</div>
+      <div class="muted small">Seleziona un giorno sopra. Qui vedi solo quel giorno.</div>
+      <div style="margin-top:10px">
+        <div class="pill" id="dayPill">—</div>
+        <div style="margin-top:10px">
+          <div class="muted">Colazione</div>
+          <div id="vBreakfast" style="padding:8px 0 12px;"></div>
+          <div class="muted">Pranzo</div>
+          <div id="vLunch" style="padding:8px 0 12px;"></div>
+          <div class="muted">Cena</div>
+          <div id="vDinner" style="padding:8px 0 12px;"></div>
+        </div>
+      </div>
+
+      <div class="muted small" style="margin-top:12px">🛠️ Modifica le opzioni nel codice (liste qui sotto). Ogni riga è un pasto completo con quantità.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="day-title">📌 Testo (copiabile)</div>
+    <div class="muted small">Qui trovi la settimana in testo semplice, utile su WhatsApp/Note.</div>
+    <textarea id="textOut" readonly></textarea>
+  </div>
+</div>
+
+<script>
+  // ====== 1) PERSONALIZZA QUI: le tue opzioni ======
+  // Nota: metti dentro già "pasta 130 g + ..." ecc, così non devi pensare.
+
+  const COLAZIONI = [
+    "Latte 300 ml + 6 fette biscottate + miele 25 g + frutto",
+    "Latte 300 ml + pane 120 g + marmellata 30 g + frutto",
+    "Yogurt greco 250 g + cornflakes/riso soffiato 80 g + frutto",
+    "Latte 300 ml + biscotti secchi + frutto"
+  ];
+
+  // Pranzi piatto unico (se vuoi che qui non compaia pollo curry pasta, toglila)
+  const PRANZI_PIATTO_UNICO = [
+    "Pasta 130 g + ragù magro fatto in casa",
+    "Pasta 130 g + tonno pomodoro e peperoncino",
+    "Pasta 130 g + salmone rosso (pomodoro + salmone)",
+    "Pasta 130 g + uova strapazzate e zucchine",
+    "Pasta 130 g + ceci o lenticchie",
+    "Pasta 130 g + gamberi e pomodorini",
+    "Pasta 130 g + ricotta magra e pomodoro"
+  ];
+
+  // Pranzi con secondo (completi)
+  const PRANZI_CON_SECONDO = [
+    "Pasta 130 g al pomodoro e basilico + pollo 150 g + verdure",
+    "Pasta 130 g pomodoro, olive e capperi + merluzzo 180 g + verdure",
+    "Pasta 130 g aglio, olio e peperoncino (fit) + pollo 150 g marinato limone + verdure",
+    "Pasta 130 g sugo semplice + parmigiano 10 g + pollo 150 g paprika + verdure",
+    "Pasta 130 g zucchine e limone + pollo 150 g yogurt&spezie + verdure",
+    "Piadina integrale 1 grande + bresaola 80 g + mozzarella light 100 g + verdure",
+    "Pane 120 g + pollo 150 g speziato + verdure",
+    "Riso basmati 120 g + pollo 150 g curry + verdure"
+  ];
+
+  // Cene piatto unico (complete)
+  const CENE_PIATTO_UNICO = [
+    "Riso basmati 130 g + pollo 180 g al curry + verdure",
+    "Riso basmati 130 g + pollo 180 g paprika e pepe + verdure",
+    "Riso basmati 130 g + pollo 180 g yogurt&spezie + verdure",
+    "Riso basmati 130 g + salmone 180 g limone + verdure",
+    "Riso basmati 130 g + merluzzo 180 g pomodorini e capperi + verdure",
+    "Riso basmati 130 g + manzo magro 180 g speziato + verdure",
+    "Riso basmati 130 g + gamberi 180 g zucchine e limone + verdure",
+    "Riso basmati 130 g + uova 4 + verdure",
+    "Pasta 130 g + tonno pomodoro e peperoncino",
+    "Pasta 130 g + ragù magro"
+  ];
+
+  // Cene con secondo (complete)
+  const CENE_CON_SECONDO = [
+    "Pasta 130 g pomodoro e basilico + pollo 180 g + verdure",
+    "Pasta 130 g aglio, olio e peperoncino (fit) + pollo 180 g + verdure",
+    "Pasta 130 g pomodoro olive e capperi + merluzzo 180 g + verdure",
+    "Riso basmati 130 g bianco + pollo 180 g speziato + verdure",
+    "Riso basmati 130 g + uova 4 + verdure"
+  ];
+
+  // Probabilità: quanto spesso vuoi piatto unico?
+  const P_LUNCH_PIATTO_UNICO = 0.60;  // 60%
+  const P_DINNER_PIATTO_UNICO = 0.70; // 70%
+
+  const DAYS = ["LUNEDÌ","MARTEDÌ","MERCOLEDÌ","GIOVEDÌ","VENERDÌ","SABATO","DOMENICA"];
+
+  // ====== 2) Logica ======
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function genDay() {
+    const breakfast = pick(COLAZIONI);
+    const lunch = (Math.random() < P_LUNCH_PIATTO_UNICO) ? pick(PRANZI_PIATTO_UNICO) : pick(PRANZI_CON_SECONDO);
+    const dinner = (Math.random() < P_DINNER_PIATTO_UNICO) ? pick(CENE_PIATTO_UNICO) : pick(CENE_CON_SECONDO);
+    return { breakfast, lunch, dinner };
+  }
+
+  function genWeek() {
+    const week = {};
+    for (const d of DAYS) week[d] = genDay();
+    return week;
+  }
+
+  function weekToText(week) {
+    return DAYS.map(d => {
+      const x = week[d];
+      return `${d}\n- Colazione: ${x.breakfast}\n- Pranzo: ${x.lunch}\n- Cena: ${x.dinner}\n`;
+    }).join("\n");
+  }
+
+  function weekToCSV(week) {
+    const esc = (s) => `"${String(s).replace(/"/g,'""')}"`;
+    const rows = [["Giorno","Colazione","Pranzo","Cena"]];
+    for (const d of DAYS) {
+      const x = week[d];
+      rows.push([d, x.breakfast, x.lunch, x.dinner]);
+    }
+    return rows.map(r => r.map(esc).join(",")).join("\n");
+  }
+
+  // ====== 3) UI ======
+  const elDaySelect = document.getElementById("daySelect");
+  const elWeekBody = document.querySelector("#weekTable tbody");
+  const elTextOut = document.getElementById("textOut");
+  const elStatus = document.getElementById("status");
+  const elDayPill = document.getElementById("dayPill");
+  const vB = document.getElementById("vBreakfast");
+  const vL = document.getElementById("vLunch");
+  const vD = document.getElementById("vDinner");
+
+  function render(week) {
+    // table
+    elWeekBody.innerHTML = "";
+    for (const d of DAYS) {
+      const x = week[d];
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="day-title">${d}</td>
+        <td>${x.breakfast}</td>
+        <td>${x.lunch}</td>
+        <td>${x.dinner}</td>
+      `;
+      elWeekBody.appendChild(tr);
+    }
+    // text
+    elTextOut.value = weekToText(week);
+    // day view
+    updateDayView(week);
+  }
+
+  function updateDayView(week) {
+    const d = elDaySelect.value || DAYS[0];
+    const x = week[d];
+    elDayPill.textContent = d;
+    vB.textContent = x.breakfast;
+    vL.textContent = x.lunch;
+    vD.textContent = x.dinner;
+  }
+
+  // Load/save
+  const KEY = "diet-week-v1";
+  function saveWeek(week) {
+    localStorage.setItem(KEY, JSON.stringify(week));
+    elStatus.textContent = "Stato: salvata ✅";
+  }
+  function loadWeek() {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  function clearWeek() {
+    localStorage.removeItem(KEY);
+    elStatus.textContent = "Stato: non salvata";
+  }
+
+  // init day dropdown
+  for (const d of DAYS) {
+    const opt = document.createElement("option");
+    opt.value = d; opt.textContent = d;
+    elDaySelect.appendChild(opt);
+  }
+
+  let week = loadWeek() || genWeek();
+  if (loadWeek()) elStatus.textContent = "Stato: salvata ✅";
+  render(week);
+
+  // buttons
+  document.getElementById("btnWeek").addEventListener("click", () => {
+    week = genWeek();
+    render(week);
+    elStatus.textContent = "Stato: non salvata";
+  });
+
+  document.getElementById("btnDay").addEventListener("click", () => {
+    const d = elDaySelect.value;
+    week[d] = genDay();
+    render(week);
+    elStatus.textContent = "Stato: non salvata";
+  });
+
+  document.getElementById("btnBreakfast").addEventListener("click", () => {
+    const d = elDaySelect.value;
+    week[d].breakfast = pick(COLAZIONI);
+    render(week);
+    elStatus.textContent = "Stato: non salvata";
+  });
+
+  document.getElementById("btnLunch").addEventListener("click", () => {
+    const d = elDaySelect.value;
+    week[d].lunch = (Math.random() < P_LUNCH_PIATTO_UNICO) ? pick(PRANZI_PIATTO_UNICO) : pick(PRANZI_CON_SECONDO);
+    render(week);
+    elStatus.textContent = "Stato: non salvata";
+  });
+
+  document.getElementById("btnDinner").addEventListener("click", () => {
+    const d = elDaySelect.value;
+    week[d].dinner = (Math.random() < P_DINNER_PIATTO_UNICO) ? pick(CENE_PIATTO_UNICO) : pick(CENE_CON_SECONDO);
+    render(week);
+    elStatus.textContent = "Stato: non salvata";
+  });
+
+  document.getElementById("btnLock").addEventListener("click", () => saveWeek(week));
+  document.getElementById("btnClear").addEventListener("click", () => { clearWeek(); week = genWeek(); render(week); });
+
+  elDaySelect.addEventListener("change", () => updateDayView(week));
+
+  document.getElementById("btnCopy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(elTextOut.value);
+      elStatus.textContent = "Copiato negli appunti ✅";
+      setTimeout(() => elStatus.textContent = (localStorage.getItem(KEY) ? "Stato: salvata ✅" : "Stato: non salvata"), 1200);
+    } catch (e) {
+      alert("Copia non disponibile qui. Seleziona il testo e copia manualmente.");
+    }
+  });
+
+  document.getElementById("btnCSV").addEventListener("click", () => {
+    const csv = weekToCSV(week);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "dieta_settimana.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+</script>
+</body>
+</html>
